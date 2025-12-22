@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voxel Eco-Sim | GAVC Final Project</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+      #app-canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="app-canvas"></canvas>
+      <div id="ui-layer"></div>
+
+      <!-- Startup Modal -->
+      <div id="startup-modal" class="modal">
+        <div class="modal-content">
+          <h2>Project Dimensions</h2>
+          <div class="input-row">
+            <div class="input-group">
+              <label>X (Height)</label>
+              <input type="number" id="dim-x" value="10" min="1" max="50" />
+            </div>
+            <div class="input-group">
+              <label>Y (Width)</label>
+              <input type="number" id="dim-y" value="16" min="1" max="100" />
+            </div>
+            <div class="input-group">
+              <label>Z (Length)</label>
+              <input type="number" id="dim-z" value="16" min="1" max="100" />
+            </div>
+          </div>
+          <button id="start-editor">Create Editor</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

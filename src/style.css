@@ -1,0 +1,131 @@
+:root {
+  --bg-color: #111111;
+  --ui-bg: rgba(0, 0, 0, 0.8);
+  --ui-border: #333;
+  --text-color: #ffffff;
+  --text-dim: #888;
+  --modal-bg: #1a1a1a;
+  --primary: #3498db;
+  --primary-hover: #2980b9;
+}
+
+body.light-theme {
+  --bg-color: #f0f0f0;
+  --ui-bg: rgba(255, 255, 255, 0.9);
+  --ui-border: #ccc;
+  --text-color: #111111;
+  --text-dim: #666;
+  --modal-bg: #ffffff;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  font-family: "Inter", sans-serif;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+#app {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-color);
+}
+
+#app-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cursor-brush {
+  cursor: copy;
+}
+
+.cursor-eraser {
+  cursor: no-drop;
+}
+
+#ui-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#ui-layer > * {
+  pointer-events: auto;
+}
+
+/* Modal Styles */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  backdrop-filter: blur(10px);
+}
+
+.modal-content {
+  background: var(--modal-bg);
+  padding: 30px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border);
+  color: var(--text-color);
+  min-width: 400px;
+  text-align: center;
+}
+
+.input-row {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  margin: 25px 0;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.input-group label {
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.input-group input {
+  background: var(--bg-color);
+  border: 1px solid var(--ui-border);
+  color: var(--text-color);
+  padding: 10px;
+  border-radius: 6px;
+  width: 60px;
+  text-align: center;
+  font-size: 18px;
+}
+
+#start-editor {
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 12px 40px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+#start-editor:hover {
+  background: var(--primary-hover);
+}
