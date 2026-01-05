@@ -135,6 +135,7 @@ export class Editor {
     this.voxels.set(key, action);
     this.history.push(action);
     this.redoStack = [];
+    return mesh;
   }
 
   removeBlock(pos) {
@@ -191,11 +192,17 @@ export class Editor {
     this.redoStack = [];
   }
 
-  updateHighlight(raycaster) {
-    const intersects = raycaster.intersectObjects([
-      this.basePlane,
-      ...Array.from(this.voxels.values()).map((v) => v.mesh),
-    ]);
+  updateHighlight(raycaster, ignoreList = []) {
+    const objectsToIntersect = [this.basePlane];
+
+    // Add all voxels except those in the ignore list
+    for (const voxel of this.voxels.values()) {
+      if (!ignoreList.includes(voxel.mesh)) {
+        objectsToIntersect.push(voxel.mesh);
+      }
+    }
+
+    const intersects = raycaster.intersectObjects(objectsToIntersect);
 
     if (intersects.length > 0) {
       const intersect = intersects[0];

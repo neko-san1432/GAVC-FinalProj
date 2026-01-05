@@ -70,6 +70,10 @@ function initEditor(dims) {
 
 let isDragging = false;
 let lastVoxelPos = null;
+let currentDragBlocks = [];
+let dragMode = null; // "PILLAR" or "PAINT"
+let startBlockPos = null;
+let clickFaceNormal = null;
 
 window.addEventListener("mousemove", (e) => {
   mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -82,30 +86,124 @@ window.addEventListener("mousemove", (e) => {
     const effectiveTool = e.shiftKey ? "eraser" : toolbar.currentTool;
 
     if (effectiveTool === "brush") {
-      // Get the standard highlight position (where the cursor is pointing)
-      const currentHighlight = editor.updateHighlight(raycaster);
+      // Determine drag mode if not set
+      if (!dragMode && startBlockPos && clickFaceNormal) {
+        // BRUSH (Smart) Mode logic:
+        const currentHighlight = editor.updateHighlight(
+          raycaster,
+          currentDragBlocks
+        );
+        if (currentHighlight) {
+          const dx = Math.abs(currentHighlight.x - startBlockPos.x);
+          const dy = Math.abs(currentHighlight.y - startBlockPos.y);
+          const dz = Math.abs(currentHighlight.z - startBlockPos.z);
+          const dist = dx + dy + dz;
 
-      if (
-        currentHighlight &&
-        (!lastVoxelPos ||
-          currentHighlight.x !== lastVoxelPos.x ||
-          currentHighlight.y !== lastVoxelPos.y ||
-          currentHighlight.z !== lastVoxelPos.z)
-      ) {
-        let targetPos = { ...currentHighlight };
+          // Map normal to USER coordinates logic
+          // User X is UP/DOWN (Height). User Y/Z are lateral.
+          let normalAxis = "x";
+          if (Math.abs(clickFaceNormal.y) > 0.5) normalAxis = "x";
+          if (Math.abs(clickFaceNormal.x) > 0.5) normalAxis = "y";
+          if (Math.abs(clickFaceNormal.z) > 0.5) normalAxis = "z";
 
-        // Auto-stacking logic: if pointing at an occupied spot, build on top
-        if (editor.isOccupied(targetPos)) {
-          targetPos.x += 1;
+          let moveAxis = "none";
+          if (dx >= dy && dx >= dz && dx > 0) moveAxis = "x";
+          if (dy >= dx && dy >= dz && dy > 0) moveAxis = "y";
+          if (dz >= dx && dz >= dy && dz > 0) moveAxis = "z";
+
+          // Only determine mode if we moved to an immediate neighbor.
+          // This prevents "falling off" a block (hitting floor far away) from triggering Pillar mode.
+          if (dist === 1 && moveAxis !== "none") {
+            if (moveAxis === normalAxis) dragMode = "PILLAR";
+            else dragMode = "PAINT";
+          }
         }
+      }
 
-        // Check bounds and neighbors for the final target
-        if (
-          editor._isWithinBounds(targetPos) &&
-          editor.hasNeighbor(targetPos)
-        ) {
-          editor.placeBlock(targetPos, toolbar.currentColor);
-          lastVoxelPos = { ...targetPos };
+      if (dragMode === "PILLAR") {
+        // PILLAR MODE: Pass empty ignore list to allow stacking
+        const currentHighlight = editor.updateHighlight(raycaster, []);
+
+        if (currentHighlight) {
+          let targetPos = { ...currentHighlight };
+          // PILLAR LOGIC: Lock to start position depending on Normal Axis
+          let normalAxis = "x";
+          if (Math.abs(clickFaceNormal.y) > 0.5) normalAxis = "x";
+          if (Math.abs(clickFaceNormal.x) > 0.5) normalAxis = "y";
+          if (Math.abs(clickFaceNormal.z) > 0.5) normalAxis = "z";
+
+          if (normalAxis === "x") {
+            targetPos.y = startBlockPos.y;
+            targetPos.z = startBlockPos.z;
+          }
+          if (normalAxis === "y") {
+            targetPos.x = startBlockPos.x;
+            targetPos.z = startBlockPos.z;
+          }
+          if (normalAxis === "z") {
+            targetPos.x = startBlockPos.x;
+            targetPos.y = startBlockPos.y;
+          }
+
+          if (
+            !lastVoxelPos ||
+            targetPos.x !== lastVoxelPos.x ||
+            targetPos.y !== lastVoxelPos.y ||
+            targetPos.z !== lastVoxelPos.z
+          ) {
+            if (
+              editor._isWithinBounds(targetPos) &&
+              editor.hasNeighbor(targetPos) &&
+              !editor.isOccupied(targetPos)
+            ) {
+              editor.placeBlock(targetPos, toolbar.currentColor);
+              lastVoxelPos = { ...targetPos };
+            }
+          }
+        }
+      } else {
+        // PAINT MODE (Default) - Use Ignore List
+        // NEW: Apply Axis Locking if established
+        const currentHighlight = editor.updateHighlight(
+          raycaster,
+          currentDragBlocks
+        );
+
+        if (currentHighlight) {
+          if (!lastVoxelPos) {
+            // First click or new sequence
+            if (
+              editor._isWithinBounds(currentHighlight) &&
+              editor.hasNeighbor(currentHighlight)
+            ) {
+              const newMesh = editor.placeBlock(
+                currentHighlight,
+                toolbar.currentColor
+              );
+              if (newMesh) currentDragBlocks.push(newMesh);
+              lastVoxelPos = { ...currentHighlight };
+            }
+          } else {
+            // Interpolate from last position to current to fill gaps
+            const points = bresenham3D(lastVoxelPos, currentHighlight);
+            for (const p of points) {
+              if (
+                editor._isWithinBounds(p) &&
+                editor.hasNeighbor(p) &&
+                !editor.isOccupied(p)
+              ) {
+                const newMesh = editor.placeBlock(p, toolbar.currentColor);
+                // Also check if we already placed here in this drag?
+                // isOccupied check handles existing blocks.
+                // But currentDragBlocks handles new blocks.
+                // isOccupied checks editor.voxels.
+                // Since placeBlock adds to editor.voxels, isOccupied will start returning true for just placed blocks.
+                // We should ensure we don't try to place twice.
+                if (newMesh) currentDragBlocks.push(newMesh);
+                lastVoxelPos = { ...p };
+              }
+            }
+          }
         }
       }
     } else if (effectiveTool === "eraser") {
@@ -131,14 +229,30 @@ window.addEventListener("mousedown", (e) => {
       // Left click
       isDragging = true;
       lastVoxelPos = null;
+      currentDragBlocks = [];
+      dragMode = null;
+      startBlockPos = null;
+      clickFaceNormal = null;
 
       // Quick erase if shift is held
       const effectiveTool = e.shiftKey ? "eraser" : toolbar.currentTool;
 
       if (effectiveTool === "brush") {
+        // Capture initial normal
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects([
+          editor.basePlane,
+          ...Array.from(editor.voxels.values()).map((v) => v.mesh),
+        ]);
+        if (intersects.length > 0) {
+          clickFaceNormal = intersects[0].face.normal.clone();
+        }
+
         const pos = editor.updateHighlight(raycaster);
         if (pos) {
-          editor.placeBlock(pos, toolbar.currentColor);
+          startBlockPos = { ...pos };
+          const newMesh = editor.placeBlock(pos, toolbar.currentColor);
+          if (newMesh) currentDragBlocks.push(newMesh);
           lastVoxelPos = { ...pos };
         }
       } else if (effectiveTool === "eraser") {
@@ -159,8 +273,50 @@ window.addEventListener("mouseup", () => {
   lastVoxelPos = null;
 });
 
-// Prevent context menu to allow right-click removal later
-window.addEventListener("contextmenu", (e) => e.preventDefault());
+// 3D Bresenham Algorithm for integer lines
+function bresenham3D(p1, p2) {
+  const points = [];
+  let x1 = p1.x,
+    y1 = p1.y,
+    z1 = p1.z;
+  let x2 = p2.x,
+    y2 = p2.y,
+    z2 = p2.z;
+
+  const dx = Math.abs(x2 - x1),
+    sx = x1 < x2 ? 1 : -1;
+  const dy = Math.abs(y2 - y1),
+    sy = y1 < y2 ? 1 : -1;
+  const dz = Math.abs(z2 - z1),
+    sz = z1 < z2 ? 1 : -1;
+
+  let dm = Math.max(dx, Math.max(dy, dz));
+  let i = dm;
+
+  x2 = y2 = z2 = dm / 2;
+
+  while (i-- >= 0) {
+    // Include end point
+    points.push({ x: x1, y: y1, z: z1 });
+    x2 -= dx;
+    if (x2 < 0) {
+      x2 += dm;
+      x1 += sx;
+    }
+    y2 -= dy;
+    if (y2 < 0) {
+      y2 += dm;
+      y1 += sy;
+    }
+    z2 -= dz;
+    if (z2 < 0) {
+      z2 += dm;
+      z1 += sz;
+    }
+  }
+
+  return points;
+}
 
 function animate() {
   requestAnimationFrame(animate);
@@ -172,6 +328,34 @@ function animate() {
 
   renderer.render(scene, camera);
 }
+
+window.addEventListener("export-image", () => {
+  if (!editor || !renderer || !scene || !camera) return;
+
+  // 1. Save visibility state
+  const gridVisible = editor.grid.visible;
+  const highlighterVisible = editor.highlighter.visible;
+
+  // 2. Hide for capture
+  editor.grid.visible = false;
+  editor.highlighter.visible = false;
+
+  // 3. Force render
+  renderer.render(scene, camera);
+
+  // 4. Capture data URL
+  const dataURL = renderer.domElement.toDataURL("image/png");
+
+  // 5. Restore visibility
+  editor.grid.visible = gridVisible;
+  editor.highlighter.visible = highlighterVisible;
+
+  // 6. Download
+  const link = document.createElement("a");
+  link.href = dataURL;
+  link.download = `voxel-scene-${Date.now()}.png`;
+  link.click();
+});
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -185,6 +369,22 @@ window.addEventListener("themechanged", (e) => {
   if (editor) {
     editor.updateGridTheme(isLight);
   }
+});
+
+window.addEventListener("toolchanged", (e) => {
+  const tool = e.detail.tool;
+  if (!controls) return;
+
+  if (tool === "hand") {
+    // Enable Left Click Rotate
+    controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+    // Disable interaction logic (prevent painting while rotating)
+    // We handle this by checking tool in mousedown/mousemove
+  } else {
+    // Disable Left Click Rotate (Reserved for Painting)
+    controls.mouseButtons.LEFT = null;
+  }
+  controls.update();
 });
 
 animate();

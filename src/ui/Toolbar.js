@@ -47,8 +47,11 @@ export class Toolbar {
             <div class="control-section">
                 <label style="color: #888; font-size: 10px; display: block; margin-bottom: 5px;">TOOLS</label>
                 <div style="display: flex; gap: 8px;">
-                    <button id="tool-brush" class="tool-btn active" title="Brush (B)" style="background: #3498db; border: none; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                    <button id="tool-brush" class="tool-btn active" title="Brush (B) - Smart Mode" style="background: #3498db; border: none; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
                         Brush
+                    </button>
+                    <button id="tool-hand" class="tool-btn" title="View/Rotate (H)" style="background: #222; border: 1px solid #444; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                        ✋ View
                     </button>
                     <button id="tool-eraser" class="tool-btn" title="Eraser (E)" style="background: #222; border: 1px solid #444; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
                         Eraser
@@ -84,6 +87,17 @@ export class Toolbar {
                     <span><b style="color: #e74c3c;">X</b> Height</span>
                     <span><b style="color: #2ecc71;">Y</b> Width</span>
                     <span><b style="color: #3498db;">Z</b> Length</span>
+                </div>
+            </div>
+
+            <div style="width: 1px; height: 40px; background: #333;"></div>
+
+            <div class="control-section">
+                <label style="color: #888; font-size: 10px; display: block; margin-bottom: 5px;">FILE</label>
+                <div style="display: flex; gap: 8px;">
+                    <button id="export-btn" title="Export PNG" style="background: #27ae60; border: none; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                        <span>📷</span> Export
+                    </button>
                 </div>
             </div>
         `;
@@ -128,26 +142,39 @@ export class Toolbar {
 
     // Tool toggle
     const brushBtn = document.getElementById("tool-brush");
+    const handBtn = document.getElementById("tool-hand");
     const eraserBtn = document.getElementById("tool-eraser");
 
     const setTool = (tool) => {
       this.currentTool = tool;
       brushBtn.classList.toggle("active", tool === "brush");
+      handBtn.classList.toggle("active", tool === "hand");
       eraserBtn.classList.toggle("active", tool === "eraser");
 
       const canvas = document.querySelector("#app-canvas");
       if (canvas) {
         canvas.classList.toggle("cursor-brush", tool === "brush");
+        canvas.classList.toggle("cursor-grab", tool === "hand");
         canvas.classList.toggle("cursor-eraser", tool === "eraser");
       }
 
       brushBtn.style.background = tool === "brush" ? "#3498db" : "#222";
       brushBtn.style.border = tool === "brush" ? "none" : "1px solid #444";
+
+      handBtn.style.background = tool === "hand" ? "#3498db" : "#222";
+      handBtn.style.border = tool === "hand" ? "none" : "1px solid #444";
+
       eraserBtn.style.background = tool === "eraser" ? "#3498db" : "#222";
       eraserBtn.style.border = tool === "eraser" ? "none" : "1px solid #444";
+
+      // Dispatch event for main.js to handle OrbitControl changes
+      window.dispatchEvent(
+        new CustomEvent("toolchanged", { detail: { tool } })
+      );
     };
 
     brushBtn.onclick = () => setTool("brush");
+    handBtn.onclick = () => setTool("hand");
     eraserBtn.onclick = () => setTool("eraser");
 
     // History buttons
@@ -164,7 +191,14 @@ export class Toolbar {
       if (e.ctrlKey && e.key === "z") this.editor.undo();
       if (e.ctrlKey && e.key === "y") this.editor.redo();
       if (e.key.toLowerCase() === "b") setTool("brush");
+      if (e.key.toLowerCase() === "h") setTool("hand");
       if (e.key.toLowerCase() === "e") setTool("eraser");
+    };
+
+    // Export button
+    const exportBtn = document.getElementById("export-btn");
+    exportBtn.onclick = () => {
+      window.dispatchEvent(new CustomEvent("export-image"));
     };
   }
 

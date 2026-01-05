@@ -45,8 +45,20 @@ body {
   cursor: copy;
 }
 
-.cursor-eraser {
-  cursor: no-drop;
+.cursor-brush canvas {
+  cursor: crosshair;
+}
+
+.cursor-grab canvas {
+  cursor: grab;
+}
+
+.cursor-grab canvas:active {
+  cursor: grabbing;
+}
+
+.cursor-eraser canvas {
+  cursor: not-allowed;
 }
 
 #ui-layer {
