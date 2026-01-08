@@ -32,3 +32,7 @@ A web-based 3D Voxel Editor built with Three.js.
 npm install
 npm run dev
 ```
+
+## Documentation
+
+See [FINAL PROJECT DOCUMENTATION](./FINAL_PROJECT_DOCUMENTATION.md) for the full project report following the Graphics and Visual Computing template.
